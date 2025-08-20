@@ -25,7 +25,25 @@ export class Database {
           available BOOLEAN NOT NULL,
           availableDate TEXT,
           petPolicy TEXT NOT NULL,
-          amenities TEXT NOT NULL
+          amenities TEXT NOT NULL,
+          squareFootage INTEGER,
+          parkingSpaces INTEGER DEFAULT 0,
+          description TEXT
+        )
+      `);
+
+      // Create tour_slots table
+      this.db.run(`
+        CREATE TABLE IF NOT EXISTS tour_slots (
+          id TEXT PRIMARY KEY,
+          unit_id TEXT NOT NULL,
+          date TEXT NOT NULL,
+          time TEXT NOT NULL,
+          duration INTEGER DEFAULT 30,
+          available BOOLEAN DEFAULT 1,
+          booked_by TEXT,
+          notes TEXT,
+          FOREIGN KEY (unit_id) REFERENCES units (id)
         )
       `);
 
@@ -57,7 +75,10 @@ export class Database {
         available: true,
         availableDate: new Date('2024-02-01'),
         petPolicy: 'allowed',
-        amenities: ['Hardwood floors', 'In-unit laundry', 'Balcony']
+        amenities: ['Hardwood floors', 'In-unit laundry', 'Balcony', 'Dishwasher', 'Central AC'],
+        squareFootage: 550,
+        parkingSpaces: 1,
+        description: 'Cozy studio with city views, perfect for young professionals'
       },
       {
         number: '201',
@@ -67,17 +88,23 @@ export class Database {
         available: true,
         availableDate: new Date('2024-02-15'),
         petPolicy: 'allowed',
-        amenities: ['Hardwood floors', 'In-unit laundry', 'Balcony', 'Walk-in closet']
+        amenities: ['Hardwood floors', 'In-unit laundry', 'Balcony', 'Walk-in closet', 'Dishwasher', 'Central AC'],
+        squareFootage: 750,
+        parkingSpaces: 1,
+        description: 'Spacious 1-bedroom with large balcony and mountain views'
       },
       {
         number: '301',
         type: '2br',
         floor: 3,
         rent: 2100,
-        available: false,
-        availableDate: undefined,
-        petPolicy: 'not_allowed',
-        amenities: ['Hardwood floors', 'In-unit laundry', 'Balcony', 'Walk-in closet', 'Dishwasher']
+        available: true,
+        availableDate: new Date('2024-03-01'),
+        petPolicy: 'restricted',
+        amenities: ['Hardwood floors', 'In-unit laundry', 'Balcony', 'Walk-in closet', 'Dishwasher', 'Central AC', 'Fireplace'],
+        squareFootage: 1100,
+        parkingSpaces: 2,
+        description: 'Premium 2-bedroom corner unit with fireplace and panoramic views'
       },
       {
         number: '401',
@@ -87,7 +114,10 @@ export class Database {
         available: true,
         availableDate: new Date('2024-03-01'),
         petPolicy: 'restricted',
-        amenities: ['Hardwood floors', 'In-unit laundry', 'Balcony', 'Walk-in closet', 'Dishwasher', 'Fireplace']
+        amenities: ['Hardwood floors', 'In-unit laundry', 'Balcony', 'Walk-in closet', 'Dishwasher', 'Central AC', 'Fireplace', 'Den'],
+        squareFootage: 1400,
+        parkingSpaces: 2,
+        description: 'Luxury 3-bedroom penthouse with den, fireplace, and city skyline views'
       },
       {
         number: '102',
@@ -95,15 +125,18 @@ export class Database {
         floor: 1,
         rent: 1250,
         available: false,
-        availableDate: undefined,
+        availableDate: new Date('2024-04-01'),
         petPolicy: 'not_allowed',
-        amenities: ['Hardwood floors', 'In-unit laundry']
+        amenities: ['Hardwood floors', 'In-unit laundry', 'Dishwasher'],
+        squareFootage: 500,
+        parkingSpaces: 0,
+        description: 'Compact studio with garden access, available April 1st'
       }
     ];
 
     const stmt = this.db.prepare(`
-      INSERT OR REPLACE INTO units (id, number, type, floor, rent, available, availableDate, petPolicy, amenities)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+      INSERT OR REPLACE INTO units (id, number, type, floor, rent, available, availableDate, petPolicy, amenities, squareFootage, parkingSpaces, description)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
 
     mockUnits.forEach((unit, index) => {
@@ -117,7 +150,60 @@ export class Database {
         unit.available ? 1 : 0,
         unit.availableDate?.toISOString() || null,
         unit.petPolicy,
-        JSON.stringify(unit.amenities)
+        JSON.stringify(unit.amenities),
+        unit.squareFootage || null,
+        unit.parkingSpaces || 0,
+        unit.description || null
+      );
+    });
+
+    stmt.finalize();
+
+    // Insert tour slots
+    this.insertTourSlots();
+  }
+
+  private insertTourSlots(): void {
+    const tourSlots = [
+      // Unit 101 tours
+      { unitId: 'unit_1', date: '2024-02-15', time: '10:00', duration: 30, available: true },
+      { unitId: 'unit_1', date: '2024-02-15', time: '14:00', duration: 30, available: true },
+      { unitId: 'unit_1', date: '2024-02-16', time: '11:00', duration: 30, available: true },
+      { unitId: 'unit_1', date: '2024-02-16', time: '15:00', duration: 30, available: false, bookedBy: 'john.doe@email.com' },
+      
+      // Unit 201 tours
+      { unitId: 'unit_2', date: '2024-02-15', time: '12:00', duration: 30, available: true },
+      { unitId: 'unit_2', date: '2024-02-15', time: '16:00', duration: 30, available: true },
+      { unitId: 'unit_2', date: '2024-02-17', time: '10:00', duration: 30, available: true },
+      { unitId: 'unit_2', date: '2024-02-17', time: '13:00', duration: 30, available: false, bookedBy: 'jane.smith@email.com' },
+      
+      // Unit 301 tours
+      { unitId: 'unit_3', date: '2024-02-18', time: '10:00', duration: 45, available: true },
+      { unitId: 'unit_3', date: '2024-02-18', time: '14:00', duration: 45, available: true },
+      { unitId: 'unit_3', date: '2024-02-19', time: '11:00', duration: 45, available: true },
+      
+      // Unit 401 tours
+      { unitId: 'unit_4', date: '2024-02-20', time: '10:00', duration: 60, available: true },
+      { unitId: 'unit_4', date: '2024-02-20', time: '15:00', duration: 60, available: true },
+      { unitId: 'unit_4', date: '2024-02-21', time: '12:00', duration: 60, available: true }
+    ];
+
+    const stmt = this.db.prepare(`
+      INSERT OR REPLACE INTO tour_slots (id, unit_id, date, time, duration, available, booked_by, notes)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    `);
+
+    tourSlots.forEach((slot, index) => {
+      const id = `tour_${index + 1}`;
+      stmt.run(
+        id,
+        slot.unitId,
+        slot.date,
+        slot.time,
+        slot.duration,
+        slot.available ? 1 : 0,
+        slot.bookedBy || null,
+        slot.available ? 'Available for viewing' : 'Booked'
       );
     });
 
@@ -141,7 +227,10 @@ export class Database {
           available: Boolean(row.available),
           availableDate: row.availableDate ? new Date(row.availableDate) : undefined,
           petPolicy: row.petPolicy as Unit['petPolicy'],
-          amenities: JSON.parse(row.amenities)
+          amenities: JSON.parse(row.amenities),
+          squareFootage: row.squareFootage,
+          parkingSpaces: row.parkingSpaces,
+          description: row.description
         }));
 
         resolve(units);
@@ -166,7 +255,10 @@ export class Database {
           available: Boolean(row.available),
           availableDate: row.availableDate ? new Date(row.availableDate) : undefined,
           petPolicy: row.petPolicy as Unit['petPolicy'],
-          amenities: JSON.parse(row.amenities)
+          amenities: JSON.parse(row.amenities),
+          squareFootage: row.squareFootage,
+          parkingSpaces: row.parkingSpaces,
+          description: row.description
         }));
 
         resolve(units);
@@ -196,7 +288,10 @@ export class Database {
           available: Boolean(row.available),
           availableDate: row.availableDate ? new Date(row.availableDate) : undefined,
           petPolicy: row.petPolicy as Unit['petPolicy'],
-          amenities: JSON.parse(row.amenities)
+          amenities: JSON.parse(row.amenities),
+          squareFootage: row.squareFootage,
+          parkingSpaces: row.parkingSpaces,
+          description: row.description
         };
 
         resolve(unit);
@@ -231,6 +326,80 @@ export class Database {
         if (err) reject(err);
         else resolve();
       });
+    });
+  }
+
+  public async getTourSlots(unitId?: string): Promise<TourSlot[]> {
+    return new Promise((resolve, reject) => {
+      const query = unitId 
+        ? 'SELECT * FROM tour_slots WHERE unit_id = ? ORDER BY date, time'
+        : 'SELECT * FROM tour_slots ORDER BY date, time';
+      const params = unitId ? [unitId] : [];
+
+      this.db.all(query, params, (err, rows) => {
+        if (err) {
+          reject(err);
+          return;
+        }
+
+        const slots: TourSlot[] = rows.map(row => ({
+          id: row.id,
+          unitId: row.unit_id,
+          date: row.date,
+          time: row.time,
+          duration: row.duration,
+          available: Boolean(row.available),
+          bookedBy: row.booked_by,
+          notes: row.notes
+        }));
+
+        resolve(slots);
+      });
+    });
+  }
+
+  public async getAvailableTourSlots(unitId?: string): Promise<TourSlot[]> {
+    return new Promise((resolve, reject) => {
+      const query = unitId 
+        ? 'SELECT * FROM tour_slots WHERE unit_id = ? AND available = 1 ORDER BY date, time'
+        : 'SELECT * FROM tour_slots WHERE available = 1 ORDER BY date, time';
+      const params = unitId ? [unitId] : [];
+
+      this.db.all(query, params, (err, rows) => {
+        if (err) {
+          reject(err);
+          return;
+        }
+
+        const slots: TourSlot[] = rows.map(row => ({
+          id: row.id,
+          unitId: row.unit_id,
+          date: row.date,
+          time: row.time,
+          duration: row.duration,
+          available: Boolean(row.available),
+          bookedBy: row.booked_by,
+          notes: row.notes
+        }));
+
+        resolve(slots);
+      });
+    });
+  }
+
+  public async bookTourSlot(slotId: string, bookedBy: string): Promise<boolean> {
+    return new Promise((resolve, reject) => {
+      this.db.run(
+        'UPDATE tour_slots SET available = 0, booked_by = ? WHERE id = ? AND available = 1',
+        [bookedBy, slotId],
+        function(err) {
+          if (err) {
+            reject(err);
+            return;
+          }
+          resolve(this.changes > 0);
+        }
+      );
     });
   }
 

@@ -216,7 +216,7 @@ describe('ResponseAgent', () => {
 
   describe('generateClarificationRequest', () => {
     it('should generate helpful clarification request', async () => {
-      const result = await agent.generateClarificationRequest(mockOriginalMessage);
+      const result = await agent.generateClarificationRequest(message);
 
       expect(result.message).toContain('Could you please provide more specific information about:');
       expect(result.message).toContain('What type of unit you\'re looking for');

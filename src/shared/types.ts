@@ -15,6 +15,20 @@ export interface Unit {
   availableDate?: Date;
   petPolicy: 'allowed' | 'not_allowed' | 'restricted';
   amenities: string[];
+  squareFootage?: number;
+  parkingSpaces?: number;
+  description?: string;
+}
+
+export interface TourSlot {
+  id: string;
+  unitId: string;
+  date: string;
+  time: string;
+  duration: number;
+  available: boolean;
+  bookedBy?: string;
+  notes?: string;
 }
 
 export interface AvailabilityRequest {

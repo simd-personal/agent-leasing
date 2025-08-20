@@ -24,7 +24,7 @@ app.use(loggingMiddleware);
 app.get('/api/health', async (req, res) => {
   try {
     const status = {
-      agents: ['AgenticOrchestrator', 'AvailabilityAgent', 'PricingAgent', 'PetPolicyAgent', 'ResearchAgent'],
+      agents: ['AgenticOrchestrator', 'AvailabilityAgent', 'PricingAgent', 'PetPolicyAgent', 'ResearchAgent', 'TourAgent'],
       status: 'healthy',
       lastHealthCheck: new Date()
     };

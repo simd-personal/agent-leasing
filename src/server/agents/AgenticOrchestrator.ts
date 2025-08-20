@@ -1,6 +1,7 @@
 import OpenAI from 'openai';
 import { LeadMessage, AgentResponse } from '../../shared/types';
 import { logToolInvocation, logLLMResponse } from '../middleware/logging';
+import { TourAgent } from './TourAgent';
 
 export interface SubAgent {
   name: string;
@@ -42,7 +43,7 @@ export class AgenticOrchestrator {
         'Suggest alternative options when units are unavailable'
       ],
       execute: async (input: any, requestId: string) => {
-        const { unitType, budget, moveInDate } = input;
+        const { unitType } = input;
         
         // Mock availability check - in real system, this would call the AvailabilityAgent
         const availableUnits = [
@@ -77,7 +78,7 @@ export class AgenticOrchestrator {
         'Calculate total move-in costs'
       ],
       execute: async (input: any, requestId: string) => {
-        const { unitId, leaseTerm, moveInDate } = input;
+        const { moveInDate } = input;
         
         // Mock pricing calculation
         const baseRent = 1200;
@@ -110,7 +111,7 @@ export class AgenticOrchestrator {
         'Provide pet policy guidelines'
       ],
       execute: async (input: any, requestId: string) => {
-        const { unitId, petType, petSize } = input;
+        const { unitId } = input;
         
         // Mock pet policy check
         const petPolicies = {
@@ -143,7 +144,7 @@ export class AgenticOrchestrator {
         'Compare different properties'
       ],
       execute: async (input: any, requestId: string) => {
-        const { query, propertyId } = input;
+        const { query } = input;
         
         // Mock research results
         return {
@@ -151,6 +152,45 @@ export class AgenticOrchestrator {
           nearby_services: ['Grocery Store (0.5 miles)', 'Restaurants (0.3 miles)', 'Public Transit (0.2 miles)'],
           community_features: ['24/7 Security', 'Package Delivery', 'Maintenance Staff'],
           research_summary: `Found comprehensive information about ${query} including amenities and nearby services.`
+        };
+      }
+    });
+
+    // Tour Sub-Agent
+    this.subAgents.set('tour_agent', {
+      name: 'Tour Agent',
+      description: 'Specialized agent for managing property tours, scheduling viewings, and handling tour bookings',
+      capabilities: [
+        'Check available tour slots for units',
+        'Schedule property viewings',
+        'Book tour appointments',
+        'Provide tour information and confirmations'
+      ],
+      execute: async (input: any, requestId: string) => {
+        const { unitId, action, customerEmail } = input;
+        
+        // Mock tour functionality
+        const tourAgent = new TourAgent();
+        
+        if (action === 'get_available') {
+          const tours = await tourAgent.getAvailableTours(unitId);
+          return {
+            available_tours: tours.length,
+            tour_slots: tours.slice(0, 5), // Show first 5 slots
+            formatted_schedule: tourAgent.formatTourSlots(tours),
+            message: `Found ${tours.length} available tour slots`
+          };
+        } else if (action === 'book_tour') {
+          const result = await tourAgent.bookTour(unitId, customerEmail);
+          return {
+            success: result.success,
+            message: result.message,
+            booking_confirmation: result.success ? `Tour booked for ${customerEmail}` : null
+          };
+        }
+        
+        return {
+          message: 'Tour agent ready to help with scheduling and bookings'
         };
       }
     });
