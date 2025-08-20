@@ -2,42 +2,29 @@ import React from 'react';
 
 const Header: React.FC = () => {
   return (
-    <header className="bg-white shadow-sm border-b border-gray-200">
-      <div className="container mx-auto px-4 py-4">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center space-x-3">
-            <div className="w-10 h-10 bg-primary-600 rounded-lg flex items-center justify-center">
-              <svg className="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
-              </svg>
-            </div>
-            <div>
-              <h1 className="text-xl font-semibold text-gray-900">Leasing Assistant</h1>
-              <p className="text-sm text-gray-500">Powered by AI</p>
-            </div>
-          </div>
-          
-          <nav className="hidden md:flex items-center space-x-6">
-            <a href="#features" className="text-gray-600 hover:text-gray-900 transition-colors">
-              Features
-            </a>
-            <a href="#about" className="text-gray-600 hover:text-gray-900 transition-colors">
-              About
-            </a>
-            <a href="#contact" className="text-gray-600 hover:text-gray-900 transition-colors">
-              Contact
-            </a>
-          </nav>
-          
-          <div className="flex items-center space-x-3">
-            <div className="hidden sm:flex items-center space-x-2 text-sm text-gray-500">
-              <div className="w-2 h-2 bg-green-500 rounded-full"></div>
-              <span>System Online</span>
-            </div>
-            <button className="bg-primary-600 text-white px-4 py-2 rounded-lg hover:bg-primary-700 transition-colors">
-              Get Started
-            </button>
-          </div>
+    <header className="glass-effect rounded-2xl p-6 mb-8 text-center">
+      <div className="flex items-center justify-center space-x-4 mb-4">
+        <div className="w-16 h-16 gradient-bg-alt rounded-2xl flex items-center justify-center pulse-glow">
+          <span className="text-white text-2xl font-bold">🏠</span>
+        </div>
+        <div>
+          <h1 className="text-4xl font-bold text-white mb-2">AI Leasing Assistant</h1>
+          <p className="text-white/80 text-lg">Your friendly guide to finding the perfect home</p>
+        </div>
+      </div>
+      
+      <div className="flex flex-wrap justify-center gap-4 text-sm text-white/70">
+        <div className="flex items-center space-x-2">
+          <span className="w-2 h-2 bg-green-400 rounded-full"></span>
+          <span>Real-time availability</span>
+        </div>
+        <div className="flex items-center space-x-2">
+          <span className="w-2 h-2 bg-blue-400 rounded-full"></span>
+          <span>Instant pricing</span>
+        </div>
+        <div className="flex items-center space-x-2">
+          <span className="w-2 h-2 bg-purple-400 rounded-full"></span>
+          <span>Smart recommendations</span>
         </div>
       </div>
     </header>

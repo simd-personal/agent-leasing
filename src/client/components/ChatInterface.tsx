@@ -8,7 +8,7 @@ const ChatInterface: React.FC = () => {
     {
       id: '1',
       type: 'assistant',
-      content: "Hello! I'm your AI leasing assistant. I can help you with:\n\n• Checking unit availability\n• Getting pricing information\n• Understanding pet policies\n• Answering general questions\n\nWhat would you like to know about our properties?",
+      content: "Hey there! 👋 I'm your AI leasing assistant, ready to help you find your perfect home! 🏠\n\nI can help you with:\n\n✨ Checking unit availability\n💰 Getting pricing information\n🐕 Understanding pet policies\n🎯 Answering any questions\n\nWhat would you like to know about our amazing properties?",
       timestamp: new Date(),
       confidence: 1.0,
       toolsUsed: []
@@ -74,7 +74,7 @@ const ChatInterface: React.FC = () => {
       const errorMessage: Message = {
         id: (Date.now() + 1).toString(),
         type: 'assistant',
-        content: "I'm sorry, but I encountered an error while processing your request. Please try again or contact our leasing office directly.",
+        content: "Oops! 😅 I encountered a little hiccup while processing your request. Let's try again or feel free to contact our leasing office directly!",
         timestamp: new Date(),
         confidence: 0.1,
         toolsUsed: [],
@@ -92,7 +92,7 @@ const ChatInterface: React.FC = () => {
       {
         id: '1',
         type: 'assistant',
-        content: "Hello! I'm your AI leasing assistant. I can help you with:\n\n• Checking unit availability\n• Getting pricing information\n• Understanding pet policies\n• Answering general questions\n\nWhat would you like to know about our properties?",
+        content: "Hey there! 👋 I'm your AI leasing assistant, ready to help you find your perfect home! 🏠\n\nI can help you with:\n\n✨ Checking unit availability\n💰 Getting pricing information\n🐕 Understanding pet policies\n🎯 Answering any questions\n\nWhat would you like to know about our amazing properties?",
         timestamp: new Date(),
         confidence: 1.0,
         toolsUsed: []
@@ -101,35 +101,87 @@ const ChatInterface: React.FC = () => {
   };
 
   return (
-    <div className="bg-white rounded-lg shadow-lg overflow-hidden">
-      <div className="bg-primary-600 px-6 py-4">
-        <div className="flex items-center justify-between">
-          <h2 className="text-xl font-semibold text-white">Chat with AI Assistant</h2>
-          <button
-            onClick={handleClearChat}
-            className="text-primary-100 hover:text-white text-sm transition-colors"
-          >
-            Clear Chat
-          </button>
-        </div>
-        <p className="text-primary-100 text-sm mt-1">
-          Ask me anything about our properties, availability, pricing, or policies
-        </p>
+    <div className="relative min-h-screen gradient-bg gradient-animate">
+      {/* Floating background elements */}
+      <div className="absolute inset-0 overflow-hidden pointer-events-none">
+        <div className="absolute top-20 left-10 w-20 h-20 bg-white/10 rounded-full floating-animation"></div>
+        <div className="absolute top-40 right-20 w-16 h-16 bg-white/10 rounded-full floating-animation" style={{ animationDelay: '2s' }}></div>
+        <div className="absolute bottom-40 left-20 w-12 h-12 bg-white/10 rounded-full floating-animation" style={{ animationDelay: '4s' }}></div>
+        <div className="absolute bottom-20 right-10 w-24 h-24 bg-white/10 rounded-full floating-animation" style={{ animationDelay: '1s' }}></div>
       </div>
-      
-      <div className="h-96 overflow-y-auto p-4">
-        <MessageList messages={messages} />
-        {isLoading && (
-          <div className="flex items-center space-x-2 text-gray-500 mb-4">
-            <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-primary-600"></div>
-            <span className="text-sm">AI is thinking...</span>
+
+      <div className="relative z-10 max-w-4xl mx-auto p-6">
+        {/* Header */}
+        <div className="glass-effect rounded-3xl p-6 mb-6 bounce-in">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center space-x-4">
+              <div className="w-12 h-12 gradient-bg-alt rounded-2xl flex items-center justify-center pulse-glow">
+                <span className="text-white text-xl font-bold">🏠</span>
+              </div>
+              <div>
+                <h1 className="text-2xl font-bold text-white">AI Leasing Assistant</h1>
+                <p className="text-white/80 text-sm">Your friendly guide to finding the perfect home</p>
+              </div>
+            </div>
+            <button
+              onClick={handleClearChat}
+              className="glass-effect text-white px-4 py-2 rounded-xl hover:bg-white/20 transition-all duration-300 text-sm font-medium"
+            >
+              🔄 New Chat
+            </button>
           </div>
-        )}
-        <div ref={messagesEndRef} />
-      </div>
-      
-      <div className="border-t border-gray-200 p-4">
-        <MessageInput onSendMessage={handleSendMessage} isLoading={isLoading} />
+        </div>
+
+        {/* Chat Container */}
+        <div className="glass-effect rounded-3xl overflow-hidden shadow-2xl">
+          {/* Messages Area */}
+          <div className="h-96 overflow-y-auto p-6 scrollbar-custom">
+            <MessageList messages={messages} />
+            {isLoading && (
+              <div className="flex items-center space-x-3 text-white/80 mb-4 slide-in-left">
+                <div className="w-10 h-10 gradient-bg-alt rounded-full flex items-center justify-center">
+                  <span className="text-white text-lg">🤖</span>
+                </div>
+                <div className="glass-effect rounded-2xl px-4 py-3">
+                  <div className="typing-indicator">
+                    <div className="typing-dot"></div>
+                    <div className="typing-dot"></div>
+                    <div className="typing-dot"></div>
+                  </div>
+                  <p className="text-sm text-white/80 mt-2">AI is thinking...</p>
+                </div>
+              </div>
+            )}
+            <div ref={messagesEndRef} />
+          </div>
+          
+          {/* Input Area */}
+          <div className="border-t border-white/20 p-6">
+            <MessageInput onSendMessage={handleSendMessage} isLoading={isLoading} />
+          </div>
+        </div>
+
+        {/* Quick Actions */}
+        <div className="mt-6 glass-effect rounded-2xl p-4">
+          <p className="text-white/80 text-sm mb-3 text-center">💡 Quick actions:</p>
+          <div className="flex flex-wrap gap-2 justify-center">
+            {[
+              "Check availability",
+              "What's the pricing?",
+              "Pet policy info",
+              "Schedule a tour"
+            ].map((action, index) => (
+              <button
+                key={index}
+                onClick={() => handleSendMessage(action)}
+                disabled={isLoading}
+                className="glass-effect text-white px-3 py-2 rounded-xl hover:bg-white/20 transition-all duration-300 text-sm font-medium transform hover:scale-105"
+              >
+                {action}
+              </button>
+            ))}
+          </div>
+        </div>
       </div>
     </div>
   );

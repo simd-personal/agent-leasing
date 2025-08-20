@@ -22,12 +22,15 @@ export interface AgenticResponse {
 export class AgenticOrchestrator {
   private openai: OpenAI;
   private subAgents: Map<string, SubAgent>;
+  private responseCache: Map<string, { response: AgentResponse; timestamp: number }>;
+  private readonly CACHE_TTL = 5 * 60 * 1000; // 5 minutes
 
   constructor() {
     this.openai = new OpenAI({
       apiKey: process.env.OPENAI_API_KEY,
     });
     this.subAgents = new Map();
+    this.responseCache = new Map();
     this.initializeSubAgents();
   }
 
@@ -49,9 +52,25 @@ export class AgenticOrchestrator {
         const availableUnits = [
           { id: 'unit_1', type: 'studio', rent: 1200, available: true },
           { id: 'unit_2', type: '1br', rent: 1500, available: true },
-          { id: 'unit_3', type: '2br', rent: 2100, available: false }
+          { id: 'unit_3', type: '2br', rent: 2100, available: true },
+          { id: 'unit_4', type: '2br', rent: 2300, available: true },
+          { id: 'unit_5', type: '3br', rent: 2800, available: true }
         ];
 
+        // If no specific unit type is requested, return all available units
+        if (!unitType) {
+          const allAvailableUnits = availableUnits.filter(unit => unit.available);
+          return {
+            available: allAvailableUnits.length > 0,
+            units: allAvailableUnits,
+            total_units_checked: availableUnits.length,
+            message: allAvailableUnits.length > 0 
+              ? `Great news! We have ${allAvailableUnits.length} available units: ${allAvailableUnits.map(u => `${u.type} ($${u.rent})`).join(', ')}`
+              : `No units currently available`
+          };
+        }
+
+        // Filter by specific unit type
         const filteredUnits = availableUnits.filter(unit => 
           unit.type === unitType && unit.available
         );
@@ -78,11 +97,19 @@ export class AgenticOrchestrator {
         'Calculate total move-in costs'
       ],
       execute: async (input: any, requestId: string) => {
-        const { moveInDate } = input;
+        const { moveInDate, unitId, unitType } = input;
         
-        // Mock pricing calculation
-        const baseRent = 1200;
-        const deposit = baseRent;
+        // Mock pricing calculation based on unit type
+        const pricingMap = {
+          'studio': { rent: 1200, deposit: 1200 },
+          '1br': { rent: 1500, deposit: 1500 },
+          '2br': { rent: 2100, deposit: 2100 },
+          '3br': { rent: 2800, deposit: 2800 }
+        };
+        
+        const unitPricing = pricingMap[unitType as keyof typeof pricingMap] || pricingMap['studio'];
+        const baseRent = unitPricing.rent;
+        const deposit = unitPricing.deposit;
         const special = moveInDate ? '1st month free' : null;
         
         return {
@@ -92,8 +119,8 @@ export class AgenticOrchestrator {
           special: special,
           leaseTerms: [
             'Lease term: 12 months',
-            'Monthly rent: $1200',
-            'Security deposit: $1200 (refundable)',
+            `Monthly rent: $${baseRent}`,
+            `Security deposit: $${deposit} (refundable)`,
             'Utilities: Tenant responsible for electricity, gas, and internet'
           ]
         };
@@ -117,10 +144,12 @@ export class AgenticOrchestrator {
         const petPolicies = {
           'unit_1': { allowed: true, fee: 300, restrictions: ['Max 2 pets', 'Cats must be indoor only'] },
           'unit_2': { allowed: true, fee: 200, restrictions: ['Small pets only'] },
-          'unit_3': { allowed: false, fee: 0, restrictions: ['No pets allowed'] }
+          'unit_3': { allowed: true, fee: 250, restrictions: ['Max 2 pets', 'Dogs must be under 50 lbs'] },
+          'unit_4': { allowed: true, fee: 300, restrictions: ['Max 2 pets', 'All pets welcome'] },
+          'unit_5': { allowed: false, fee: 0, restrictions: ['No pets allowed'] }
         };
 
-        const policy = petPolicies[unitId] || petPolicies['unit_1'];
+        const policy = petPolicies[unitId as keyof typeof petPolicies] || petPolicies['unit_1'];
         
         return {
           allowed: policy.allowed,
@@ -203,23 +232,28 @@ export class AgenticOrchestrator {
     try {
       console.log(`[${requestId}] Agentic Orchestrator processing: "${message.content}"`);
 
-      // Step 1: Analyze the request and determine which sub-agents to involve
-      const analysis = await this.analyzeRequest(message.content, requestId);
+      // Check cache first for common queries
+      const cacheKey = message.content.toLowerCase().trim();
+      const cached = this.responseCache.get(cacheKey);
+      if (cached && (Date.now() - cached.timestamp) < this.CACHE_TTL) {
+        console.log(`[${requestId}] Returning cached response`);
+        return cached.response;
+      }
+
+      // Step 1: Analyze request and create execution plan in a single LLM call
+      const { analysis, executionPlan } = await this.analyzeAndPlan(message.content, requestId);
       
-      // Step 2: Create execution plan
-      const executionPlan = await this.createExecutionPlan(analysis, requestId);
-      
-      // Step 3: Execute sub-agents in parallel or sequence as needed
+      // Step 2: Execute sub-agents
       const results = await this.executeSubAgents(executionPlan, requestId);
       subAgentResults.push(...results);
       
-      // Step 4: Synthesize final response
-      const finalResponse = await this.synthesizeResponse(message.content, results, requestId);
+      // Step 3: Synthesize final response (simplified)
+      const finalResponse = await this.synthesizeResponseOptimized(message.content, results, requestId);
       
       const totalLatency = Date.now() - startTime;
       console.log(`[${requestId}] Agentic Orchestrator completed in ${totalLatency}ms`);
 
-      return {
+      const response = {
         message: finalResponse.reply,
         confidence: finalResponse.confidence,
         toolsUsed: finalResponse.agents_used,
@@ -232,6 +266,11 @@ export class AgenticOrchestrator {
           executionPlan
         }
       };
+
+      // Cache the response for future use
+      this.responseCache.set(cacheKey, { response, timestamp: Date.now() });
+
+      return response;
 
     } catch (error) {
       console.error(`[${requestId}] Agentic Orchestrator error:`, error);
@@ -250,7 +289,7 @@ export class AgenticOrchestrator {
     }
   }
 
-  private async analyzeRequest(content: string, requestId: string): Promise<any> {
+  private async analyzeAndPlan(content: string, requestId: string): Promise<{ analysis: any, executionPlan: any }> {
     const llmStart = Date.now();
     
     const completion = await this.openai.chat.completions.create({
@@ -258,32 +297,42 @@ export class AgenticOrchestrator {
       messages: [
         {
           role: 'system',
-          content: `You are an intelligent request analyzer for a leasing assistant. Analyze the user's request and determine:
-
-1. What information they need
-2. Which specialized agents should be involved
-3. The priority and sequence of agent execution
-4. Any additional context or parameters needed
+          content: `You are an intelligent request analyzer and execution planner for a leasing assistant. Analyze the user's request and create an execution plan in a single response.
 
 Available agents:
 ${Array.from(this.subAgents.entries()).map(([key, agent]) => 
   `- ${agent.name} (${key}): ${agent.description}`
 ).join('\n')}
 
-Return a JSON object with:
+Return a JSON object with both analysis and execution plan:
 {
-  "primary_intent": "availability|pricing|pet_policy|research|general",
-  "required_agents": ["agent_name1", "agent_name2"],
-  "execution_sequence": ["agent_name1", "agent_name2"],
-  "parameters": {
-    "unitType": "studio|1br|2br|3br",
-    "budget": number,
-    "petType": "dog|cat|other",
-    "moveInDate": "YYYY-MM-DD",
-    "unitId": "specific_unit_id"
+  "analysis": {
+    "primary_intent": "availability|pricing|pet_policy|research|general",
+    "required_agents": ["agent_name1", "agent_name2"],
+    "parameters": {
+      "unitType": "studio|1br|2br|3br",
+      "budget": number,
+      "petType": "dog|cat|other",
+      "moveInDate": "YYYY-MM-DD",
+      "unitId": "specific_unit_id"
+    },
+    "confidence": 0.0-1.0,
+    "reasoning": "explanation of analysis"
   },
-  "confidence": 0.0-1.0,
-  "reasoning": "explanation of analysis"
+  "execution_plan": {
+    "execution_steps": [
+      {
+        "step": 1,
+        "agent": "agent_name",
+        "input": {},
+        "expected_output": "description",
+        "dependencies": ["previous_step"],
+        "parallel": false
+      }
+    ],
+    "estimated_duration": "time_estimate",
+    "success_criteria": ["criteria1", "criteria2"]
+  }
 }`
         },
         {
@@ -292,68 +341,46 @@ Return a JSON object with:
         }
       ],
       temperature: 0.1,
-      max_tokens: 500
+      max_tokens: 800
     });
 
     const llmLatency = Date.now() - llmStart;
     await logLLMResponse(requestId, 'gpt-4', completion.usage?.prompt_tokens || 0, completion.usage?.completion_tokens || 0, llmLatency);
 
     const response = completion.choices[0].message.content;
-    return JSON.parse(response || '{}');
-  }
-
-  private async createExecutionPlan(analysis: any, requestId: string): Promise<any> {
-    const llmStart = Date.now();
-    
-    const completion = await this.openai.chat.completions.create({
-      model: 'gpt-4',
-      messages: [
-        {
-          role: 'system',
-          content: `You are an execution planner for a multi-agent leasing system. Create a detailed execution plan based on the request analysis.
-
-Consider:
-- Which agents need to run in parallel vs sequence
-- What data needs to be passed between agents
-- Error handling and fallback strategies
-- Expected outcomes and success criteria
-
-Return a JSON object with:
-{
-  "execution_steps": [
-    {
-      "step": 1,
-      "agent": "agent_name",
-      "input": {},
-      "expected_output": "description",
-      "dependencies": ["previous_step"],
-      "parallel": false
-    }
-  ],
-  "estimated_duration": "time_estimate",
-  "success_criteria": ["criteria1", "criteria2"]
-}`
-        },
-        {
-          role: 'user',
-          content: `Create execution plan for: ${JSON.stringify(analysis)}`
-        }
-      ],
-      temperature: 0.1,
-      max_tokens: 500
-    });
-
-    const llmLatency = Date.now() - llmStart;
-    await logLLMResponse(requestId, 'gpt-4', completion.usage?.prompt_tokens || 0, completion.usage?.completion_tokens || 0, llmLatency);
-
-    const response = completion.choices[0].message.content;
-    return JSON.parse(response || '{}');
+    const parsed = JSON.parse(response || '{}');
+    return {
+      analysis: parsed.analysis || {},
+      executionPlan: parsed.execution_plan || {}
+    };
   }
 
   private async executeSubAgents(executionPlan: any, requestId: string): Promise<any[]> {
     const results: any[] = [];
+    const steps = executionPlan.execution_steps || [];
     
-          for (const step of executionPlan.execution_steps || []) {
+    // Group steps by dependencies to enable parallel execution
+    const parallelGroups: any[][] = [];
+    let currentGroup: any[] = [];
+    
+    for (const step of steps) {
+      if (step.dependencies && step.dependencies.length > 0) {
+        // This step has dependencies, start a new group
+        if (currentGroup.length > 0) {
+          parallelGroups.push(currentGroup);
+          currentGroup = [];
+        }
+      }
+      currentGroup.push(step);
+    }
+    
+    if (currentGroup.length > 0) {
+      parallelGroups.push(currentGroup);
+    }
+    
+    // Execute groups sequentially, but steps within each group in parallel
+    for (const group of parallelGroups) {
+      const groupPromises = group.map(async (step) => {
         // Map agent names to internal keys
         let agentKey = step.agent.toLowerCase().replace(/\s+/g, '_');
         if (agentKey === 'pet_policy_agent') agentKey = 'pet_policy_agent';
@@ -364,91 +391,101 @@ Return a JSON object with:
         const agent = this.subAgents.get(agentKey);
         if (!agent) {
           console.warn(`[${requestId}] Unknown agent: ${step.agent} (mapped to ${agentKey})`);
-          continue;
+          return null;
         }
 
-      console.log(`[${requestId}] Executing ${agent.name}...`);
+        console.log(`[${requestId}] Executing ${agent.name}...`);
+        
+        const agentStart = Date.now();
+        try {
+          const result = await agent.execute(step.input, requestId);
+          const agentLatency = Date.now() - agentStart;
+          
+          await logToolInvocation(requestId, agent.name, step.input, result, agentLatency);
+          
+          console.log(`[${requestId}] ${agent.name} completed in ${agentLatency}ms`);
+          
+          return {
+            agent_name: agent.name,
+            step: step.step,
+            input: step.input,
+            output: result,
+            latency: agentLatency,
+            success: true
+          };
+          
+        } catch (error) {
+          const agentLatency = Date.now() - agentStart;
+          console.error(`[${requestId}] ${agent.name} failed:`, error);
+          
+          return {
+            agent_name: agent.name,
+            step: step.step,
+            input: step.input,
+            error: error instanceof Error ? error.message : 'Unknown error',
+            latency: agentLatency,
+            success: false
+          };
+        }
+      });
       
-      const agentStart = Date.now();
-      try {
-        const result = await agent.execute(step.input, requestId);
-        const agentLatency = Date.now() - agentStart;
-        
-        await logToolInvocation(requestId, agent.name, step.input, result, agentLatency);
-        
-        results.push({
-          agent_name: agent.name,
-          step: step.step,
-          input: step.input,
-          output: result,
-          latency: agentLatency,
-          success: true
-        });
-        
-        console.log(`[${requestId}] ${agent.name} completed in ${agentLatency}ms`);
-        
-      } catch (error) {
-        const agentLatency = Date.now() - agentStart;
-        console.error(`[${requestId}] ${agent.name} failed:`, error);
-        
-        results.push({
-          agent_name: agent.name,
-          step: step.step,
-          input: step.input,
-          error: error instanceof Error ? error.message : 'Unknown error',
-          latency: agentLatency,
-          success: false
-        });
-      }
+      const groupResults = await Promise.all(groupPromises);
+      results.push(...groupResults.filter(r => r !== null));
     }
     
     return results;
   }
 
-  private async synthesizeResponse(originalMessage: string, subAgentResults: any[], requestId: string): Promise<AgenticResponse> {
+  private async synthesizeResponseOptimized(originalMessage: string, subAgentResults: any[], requestId: string): Promise<AgenticResponse> {
     const llmStart = Date.now();
     
+    // Extract key information from agent results for faster processing
+    const successfulResults = subAgentResults.filter(r => r.success);
+    const agentsUsed = successfulResults.map(r => r.agent_name);
+    
+    // Create a simplified prompt with just the essential information
+    const resultSummary = successfulResults.map(r => {
+      const output = r.output || {};
+      return {
+        agent: r.agent_name,
+        message: output.message || 'No message available',
+        data: output
+      };
+    });
+
     const completion = await this.openai.chat.completions.create({
       model: 'gpt-4',
       messages: [
         {
           role: 'system',
-          content: `You are a response synthesizer for a multi-agent leasing system. Create a natural, helpful response based on the results from multiple specialized agents.
-
-Guidelines:
-- Be conversational and professional
-- Include relevant information from all successful agent results
-- Handle cases where some agents failed gracefully
-- Ask for clarification if needed
-- Provide actionable next steps when appropriate
-
-Return a JSON object with:
-{
-  "reply": "natural language response",
-  "action": "continue|end|clarify",
-  "confidence": 0.0-1.0,
-  "agents_used": ["agent1", "agent2"],
-  "reasoning": "explanation of response"
-}`
+          content: `You are a helpful leasing assistant. Create a natural, conversational response based on the agent results. Be friendly, professional, and actionable. Keep responses concise but informative.`
         },
         {
           role: 'user',
-          content: `Original message: "${originalMessage}"
+          content: `User asked: "${originalMessage}"
 
 Agent results:
-${JSON.stringify(subAgentResults, null, 2)}
+${resultSummary.map(r => `${r.agent}: ${r.message}`).join('\n')}
 
-Synthesize a helpful response.`
+Create a helpful response that incorporates this information naturally.`
         }
       ],
       temperature: 0.3,
-      max_tokens: 800
+      max_tokens: 400 // Reduced for faster response
     });
 
     const llmLatency = Date.now() - llmStart;
     await logLLMResponse(requestId, 'gpt-4', completion.usage?.prompt_tokens || 0, completion.usage?.completion_tokens || 0, llmLatency);
 
     const response = completion.choices[0].message.content;
-    return JSON.parse(response || '{}');
+    
+    return {
+      reply: response || "I'm sorry, I couldn't process your request properly. Please try again.",
+      action: 'end',
+      confidence: 0.9,
+      agents_used: agentsUsed,
+      reasoning: 'Response synthesized from agent results',
+      sub_agent_results: subAgentResults
+    };
   }
 }
